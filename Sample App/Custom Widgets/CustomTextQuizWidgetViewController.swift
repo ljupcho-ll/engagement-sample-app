@@ -13,8 +13,8 @@ class CustomTextQuizWidgetViewController: Widget {
         return timer
     }()
 
-    let resultAnimationView: AnimationView = {
-        let animationView = AnimationView()
+    let resultAnimationView: LottieAnimationView = {
+        let animationView = LottieAnimationView()
         animationView.translatesAutoresizingMaskIntoConstraints = false
         animationView.isUserInteractionEnabled = false
         return animationView
@@ -103,9 +103,9 @@ class CustomTextQuizWidgetViewController: Widget {
                 let selectedChoice = self.model.choices.first(where: { $0.id == selectedChoiceID }),
                 selectedChoice.isCorrect
             {
-                self.resultAnimationView.animation = Animation.filepath(Theme().lottieFilepaths.win.randomElement()!)
+                self.resultAnimationView.animation = LottieAnimation.filepath(Theme().lottieFilepaths.win.randomElement()!)
             } else {
-                self.resultAnimationView.animation = Animation.filepath(Theme().lottieFilepaths.lose.randomElement()!)
+                self.resultAnimationView.animation = LottieAnimation.filepath(Theme().lottieFilepaths.lose.randomElement()!)
             }
             self.resultAnimationView.play { _ in
                 self.resultAnimationView.isHidden = true

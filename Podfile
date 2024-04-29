@@ -4,7 +4,7 @@ target 'Sample App' do
     pod 'WalletConnectSwift'
 end
 
-platform :ios, '11.0' # set IPHONEOS_DEPLOYMENT_TARGET for the pods project
+platform :ios, '13.0' # set IPHONEOS_DEPLOYMENT_TARGET for the pods project
 post_install do |installer|
   installer.pods_project.targets.each do |target|
     target.build_configurations.each do |config|

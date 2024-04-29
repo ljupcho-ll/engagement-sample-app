@@ -9,8 +9,8 @@ import Lottie
 import UIKit
 
 class CustomCheerMeterWinnerView: UIView {
-    let winnerAnimationView: AnimationView = {
-        let animationView = AnimationView(name: "win-1")
+    let winnerAnimationView: LottieAnimationView = {
+        let animationView = LottieAnimationView(name: "win-1")
         animationView.translatesAutoresizingMaskIntoConstraints = false
         return animationView
     }()

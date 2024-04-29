@@ -21,8 +21,8 @@ class CustomImageSliderViewController: Widget {
 
     var magnitudeIndicatorLeadingConstraint: NSLayoutConstraint?
 
-    let magnitudeIndicator: AnimationView = {
-        let animationView = AnimationView(name: "image-slider-avg")
+    let magnitudeIndicator: LottieAnimationView = {
+        let animationView = LottieAnimationView(name: "image-slider-avg")
         animationView.translatesAutoresizingMaskIntoConstraints = false
         return animationView
     }()
