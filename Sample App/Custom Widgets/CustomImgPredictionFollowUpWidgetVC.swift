@@ -21,7 +21,7 @@ class CustomImgPredictionFollowUpWidgetVC: Widget, UICollectionViewDelegate, UIC
 
     private var choices = [CustomImageOptionCell]()
 
-    private var lottieView: AnimationView = AnimationView()
+    private var lottieView: LottieAnimationView = LottieAnimationView()
 
     // MARK: - Lifecycle
 
@@ -63,7 +63,7 @@ class CustomImgPredictionFollowUpWidgetVC: Widget, UICollectionViewDelegate, UIC
 
     /// Plays a Lottie animation
     private func playOverlayAnimation(animationFilepath: String, completion: (() -> Void)?) {
-        lottieView = AnimationView(filePath: animationFilepath)
+        lottieView = LottieAnimationView(filePath: animationFilepath)
         lottieView.isUserInteractionEnabled = false
         lottieView.contentMode = .scaleAspectFit
         lottieView.backgroundBehavior = .pauseAndRestore

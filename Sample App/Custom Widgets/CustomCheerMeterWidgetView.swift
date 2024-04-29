@@ -43,8 +43,8 @@ class CustomCheerMeterWidgetView: UIView {
         return view
     }()
 
-    let versusAnimationView: AnimationView = {
-        let animationView = AnimationView(name: "vs-1-light")
+    let versusAnimationView: LottieAnimationView = {
+        let animationView = LottieAnimationView(name: "vs-1-light")
         animationView.translatesAutoresizingMaskIntoConstraints = false
         return animationView
     }()
