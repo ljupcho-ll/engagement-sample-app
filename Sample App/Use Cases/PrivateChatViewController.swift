@@ -15,6 +15,7 @@ class PrivateChatViewController: UIViewController {
     private var chatSession: ChatSession!
     private let sdk: EngagementSDK
     private let contentSession: ContentSession
+    private var currentUserID: String = ""
     
     private let tableView: UITableView = {
         let tableView = UITableView()
@@ -76,6 +77,7 @@ class PrivateChatViewController: UIViewController {
             case .success(let chatSession):
                 self.chatSession = chatSession
                 chatSession.addDelegate(self)
+                self.currentUserID = chatSession.userID
                 self.tableView.dataSource = self
                 self.tableView.delegate = self
                 
@@ -171,7 +173,7 @@ extension PrivateChatViewController: UITableViewDataSource {
     
     func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
         let chatMessage = self.chatSession.messages[indexPath.row]
-        if chatMessage.isMine {
+        if chatMessage.senderID == currentUserID {
             if chatMessage.imageURL != nil {
                 let cell = tableView.dequeueReusableCell(withIdentifier: "myImageCell") as! MyImageMessageCell
                 cell.configure(chatMessage)
