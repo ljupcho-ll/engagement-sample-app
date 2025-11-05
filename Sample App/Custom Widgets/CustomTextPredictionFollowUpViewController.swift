@@ -4,20 +4,13 @@ import UIKit
 class CustomTextPredictionFollowUpWidgetViewController: Widget {
     private let model: PredictionFollowUpWidgetModel
 
-    private var optionViews: [CustomTextChoiceWidgetOptionView] = []
-
-    let timer: CustomWidgetBarTimer = {
-        let timer = CustomWidgetBarTimer()
-        timer.translatesAutoresizingMaskIntoConstraints = false
-        return timer
-    }()
-
-    var choiceView: CustomTextChoiceWidgetView {
-        return view as! CustomTextChoiceWidgetView
-    }
-
+    private var optionsToShow: [PredictionFollowUpWidgetModel.Option?]
+    
     override init(model: PredictionFollowUpWidgetModel) {
         self.model = model
+        let selectedOption = model.options.first(where: { $0.id == model.mostRecentVote?.optionID})
+        let correctOption = model.options.first(where: { $0.isCorrect == true })
+        self.optionsToShow = [selectedOption, correctOption]
         super.init(model: model)
     }
 
@@ -26,66 +19,67 @@ class CustomTextPredictionFollowUpWidgetViewController: Widget {
     }
 
     override func loadView() {
-        let choiceView = CustomTextChoiceWidgetView()
-
-        choiceView.widgetTag.text = "TEXT PREDICTION FOLLOW UP"
-        choiceView.titleLabel.text = model.question
-        model.options.enumerated().forEach { _, option in
-            let optionView = CustomTextChoiceWidgetOptionView()
-            optionView.textLabel.text = option.text
-            optionView.progressView.isHidden = false
-            choiceView.optionsStackView.addArrangedSubview(optionView)
-            optionViews.append(optionView)
-        }
-
-        choiceView.addSubview(timer)
-        timer.topAnchor.constraint(equalTo: choiceView.topAnchor).isActive = true
-        timer.leadingAnchor.constraint(equalTo: choiceView.leadingAnchor).isActive = true
-        timer.trailingAnchor.constraint(equalTo: choiceView.trailingAnchor).isActive = true
-        timer.heightAnchor.constraint(equalToConstant: 5).isActive = true
-
+        let voteCorrect = model.options.first(where: { $0.id == model.mostRecentVote?.optionID })?.isCorrect ?? false
+        let choiceView = CustomPredictionFollowUpView(title: model.question, optionAmount: optionsToShow.count, voteCorrect: voteCorrect)
+        choiceView.choicesCollectionView.delegate = self
+        choiceView.choicesCollectionView.dataSource = self
         view = choiceView
     }
 
     override func viewDidLoad() {
         super.viewDidLoad()
-
-        model.getVote { result in
-            DispatchQueue.main.async {
-                switch result {
-                case let .success(vote):
-                    guard let optionIndex = self.model.options.firstIndex(where: { $0.id == vote.optionID }) else { return }
-                    let optionView = self.optionViews[optionIndex]
-                    optionView.backgroundColor = UIColor(red: 20/255, green: 20/255, blue: 20/255, alpha: 1.0)
-                    optionView.textLabel.textColor = .white
-                    optionView.percentageLabel.textColor = .white
-                    optionView.layer.borderColor = UIColor.clear.cgColor
-
-                    let totalVotes = self.model.options.map { $0.voteCount }.reduce(0, +)
-                    self.model.options.enumerated().forEach { index, option in
-                        let optionView = self.optionViews[index]
-                        let votePercentage: CGFloat = totalVotes > 0 ? CGFloat(option.voteCount) / CGFloat(totalVotes) : 0
-                        optionView.percentageLabel.text = "\(Int(votePercentage * 100))%"
-                        if option.isCorrect {
-                            optionView.progressView.backgroundColor = UIColor(red: 0/255, green: 255/255, blue: 120/255, alpha: 1.0)
-                        } else if option.isCorrect, option.id == vote.id {
-                            optionView.progressViewWidthConstraint.constant = votePercentage * optionView.bounds.width
-                        }
-                        optionView.progressViewWidthConstraint.constant = votePercentage * optionView.bounds.width
-                    }
-                    if !self.model.options[optionIndex].isCorrect {
-                        optionView.progressView.backgroundColor = UIColor(red: 255/255, green: 60/255, blue: 60/255, alpha: 1.0)
-                    }
-                case let .failure(error):
-                    print(error)
-                }
-            }
-        }
-
-        timer.play(duration: model.interactionTimeInterval)
-        DispatchQueue.main.asyncAfter(deadline: .now() + model.interactionTimeInterval) {
+        model.registerImpression()
+        DispatchQueue.main.asyncAfter(deadline: .now() + model.interactionTimeInterval) { [weak self] in
+            guard let self = self else { return }
             self.delegate?.widgetDidEnterState(widget: self, state: .finished)
         }
-        model.registerImpression()
     }
+}
+
+extension CustomTextPredictionFollowUpWidgetViewController: UICollectionViewDelegate, UICollectionViewDataSource,UICollectionViewDelegateFlowLayout {
+    func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
+        return optionsToShow.count
+    }
+
+    func numberOfSections(in collectionView: UICollectionView) -> Int {
+        return 1
+    }
+
+    func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
+        if let cell = collectionView.dequeueReusableCell(withReuseIdentifier: "myCell", for: indexPath) as? CustomImagePredictionOptionCell {
+            
+            let option = optionsToShow[indexPath.row]
+            cell.configure(option: option)
+            
+            if let mostRecentVote = model.mostRecentVote,
+               let option,
+               indexPath.row == 0,
+               mostRecentVote.optionID == option.id{
+                cell.setMode(mode: option.isCorrect ? .correct : .incorrect)
+            }
+            return cell
+        } else {
+            return UICollectionViewCell()
+        }
+    }
+
+    func collectionView(_ collectionView: UICollectionView, layout collectionViewLayout: UICollectionViewLayout, sizeForItemAt indexPath: IndexPath) -> CGSize {
+        return CGSize(
+            width: (collectionView.frame.size.width / 2) - (15 / 2),
+            height: 90
+        )
+    }
+
+    func collectionView(_ collectionView: UICollectionView, layout collectionViewLayout: UICollectionViewLayout, insetForSectionAt section: Int) -> UIEdgeInsets {
+        return UIEdgeInsets(top: 0, left: 0, bottom: 0, right: 0)
+    }
+
+    func collectionView(_ collectionView: UICollectionView, layout collectionViewLayout: UICollectionViewLayout, minimumInteritemSpacingForSectionAt section: Int) -> CGFloat {
+        return 15
+    }
+
+    func collectionView(_ collectionView: UICollectionView, layout collectionViewLayout: UICollectionViewLayout, minimumLineSpacingForSectionAt section: Int) -> CGFloat {
+        return 10
+    }
+
 }

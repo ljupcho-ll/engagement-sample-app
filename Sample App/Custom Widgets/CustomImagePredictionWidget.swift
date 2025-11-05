@@ -13,15 +13,13 @@ import UIKit
 class CustomImagePredictionWidget: Widget, UICollectionViewDelegate, UICollectionViewDataSource, UICollectionViewDelegateFlowLayout {
     private let model: PredictionWidgetModel
 
-    private var widgetView: CustomWidgetOptionsView = CustomWidgetOptionsView()
-
-    private var timer: Timer = Timer()
-
     private var selectedChoice: PredictionWidgetModel.Option?
 
-    private var choices = [CustomImageOptionCell]()
+    private var choices = [CustomImagePredictionOptionCell]()
 
-    private var lottieView: LottieAnimationView = LottieAnimationView()
+    private var widgetView: CustomImagePredictionOptionsView {
+        return view as! CustomImagePredictionOptionsView
+    }
 
     // MARK: - Lifecycle
 
@@ -34,95 +32,34 @@ class CustomImagePredictionWidget: Widget, UICollectionViewDelegate, UICollectio
         fatalError("init(coder:) has not been implemented")
     }
 
-    override func viewDidLoad() {
-        super.viewDidLoad()
-
-        model.delegate = self
-
-        widgetView = CustomWidgetOptionsView(title: model.question,
-                                             widgetType: "Image Prediction",
+    override func loadView() {
+        view = CustomImagePredictionOptionsView(title: model.question,
                                              optionAmount: model.options.count)
         widgetView.choicesCollectionView.delegate = self
         widgetView.choicesCollectionView.dataSource = self
-        widgetView.widgetBarTimer.play(duration: model.interactionTimeInterval)
-
-        timer = Timer.scheduledTimer(withTimeInterval: model.interactionTimeInterval, repeats: false) { [weak self] _ in
-            guard let self = self else { return }
-
-            if let selectedChoice = self.selectedChoice {
-                self.model.lockInVote(optionID: selectedChoice.id) { result in
-                    switch result {
-                    case .success:
-                        self.widgetView.bodyView.isUserInteractionEnabled = false
-
-                        // Optimistically start showing result graph
-                        // from local data prior to the delegate data
-                        self.showResultsFromWidgetOptions()
-                    case let .failure(error):
-                        print("Error: \(error)")
-                    }
-                }
-
-                self.playOverlayAnimation(animationFilepath: self.theme.lottieFilepaths.predictionTimerComplete.first!, completion: nil)
-            }
-
-            // Notify presenter that the widget can be remove from view stack
-            Timer.scheduledTimer(withTimeInterval: 5.0, repeats: false) { _ in
-                self.delegate?.widgetDidEnterState(widget: self, state: .finished)
-            }
-        }
-
+        widgetView.delegate = self
+    }
+    
+    override func viewDidLoad() {
+        super.viewDidLoad()
         model.markAsInteractive()
         model.registerImpression()
-        view = widgetView
-    }
-
-    // MARK: - UI Helpers
-
-    /// Shows stale data that already exists in the current objects
-    private func showResultsFromWidgetOptions() {
-        let quizResults = model.options
-        var totalVoteCount = model.totalVoteCount
-
-        for cell in choices {
-            var answerCount = quizResults.first(where: { $0.id == cell.choiceID })?.voteCount ?? 0
-            if let selectedChoice = selectedChoice {
-                if selectedChoice.id == cell.choiceID {
-                    answerCount += 1
-                    totalVoteCount += 1
-                }
-            }
-
-            let votePercentage: CGFloat = totalVoteCount > 0 ? CGFloat(answerCount) / CGFloat(totalVoteCount) : 0
-
-            cell.setMode(mode: .showResults)
-            cell.setProgressAndColor(progress: votePercentage, color: CustomImageOptionCell.ProgressColors.green.color)
+        
+        /**
+            Checks for previous votes, renders them and dissables user interaction
+         */
+        if model.mostRecentVote != nil {
+            self.widgetView.submitButton.isEnabled = false
+            self.widgetView.isUserInteractionEnabled = false
         }
-    }
 
-    /// Plays a Lottie animation
-    private func playOverlayAnimation(animationFilepath: String, completion: (() -> Void)?) {
-        lottieView = LottieAnimationView(filePath: animationFilepath)
-        lottieView.isUserInteractionEnabled = false
-        lottieView.contentMode = .scaleAspectFit
-        lottieView.backgroundBehavior = .pauseAndRestore
-        lottieView.sizeToFit()
-        lottieView.frame = CGRect(x: 0, y: 0, width: view.bounds.width, height: view.bounds.height)
-        view.clipsToBounds = false
-        view.addSubview(lottieView)
-
-        lottieView.play { finished in
-            if finished {
-                UIView.animate(withDuration: 0.33, animations: {
-                    self.lottieView.alpha = 0.0
-                }, completion: { _ in
-                    self.lottieView.removeFromSuperview()
-                    completion?()
-                })
-            }
+        DispatchQueue.main.asyncAfter(deadline: .now() + model.interactionTimeInterval) { [weak self] in
+            guard let self = self else { return }
+            self.delegate?.widgetDidEnterState(widget: self, state: .finished)
         }
-    }
 
+    }
+    
     func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
         return model.options.count
     }
@@ -132,8 +69,11 @@ class CustomImagePredictionWidget: Widget, UICollectionViewDelegate, UICollectio
     }
 
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
-        if let cell = collectionView.dequeueReusableCell(withReuseIdentifier: "myCell", for: indexPath) as? CustomImageOptionCell {
+        if let cell = collectionView.dequeueReusableCell(withReuseIdentifier: "myCell", for: indexPath) as? CustomImagePredictionOptionCell {
             cell.configure(option: model.options[indexPath.row])
+            if model.mostRecentVote?.optionID == model.options[indexPath.row].id {
+                cell.setMode(mode: .selected)
+            }
             choices.append(cell)
             return cell
         } else {
@@ -144,7 +84,7 @@ class CustomImagePredictionWidget: Widget, UICollectionViewDelegate, UICollectio
     func collectionView(_ collectionView: UICollectionView, layout collectionViewLayout: UICollectionViewLayout, sizeForItemAt indexPath: IndexPath) -> CGSize {
         return CGSize(
             width: (collectionView.frame.size.width / 2) - (15 / 2),
-            height: 60
+            height: 90
         )
     }
 
@@ -157,7 +97,7 @@ class CustomImagePredictionWidget: Widget, UICollectionViewDelegate, UICollectio
         choices.forEach { $0.setMode(mode: .unselected) }
 
         // Mark a cell selected
-        guard let pressedCell = collectionView.cellForItem(at: indexPath) as? CustomImageOptionCell else { return }
+        guard let pressedCell = collectionView.cellForItem(at: indexPath) as? CustomImagePredictionOptionCell else { return }
         pressedCell.setMode(mode: .selected)
         selectedChoice = model.options.first(where: { $0.id == pressedCell.choiceID })
     }
@@ -171,31 +111,11 @@ class CustomImagePredictionWidget: Widget, UICollectionViewDelegate, UICollectio
     }
 }
 
-extension CustomImagePredictionWidget: PredictionWidgetModelDelegate {
-    func predictionWidgetModel(_ model: PredictionWidgetModel, didReceiveFollowUp id: String, kind: WidgetKind) {} 
-    
-    func predictionWidgetModel(_ model: PredictionWidgetModel, voteCountDidChange voteCount: Int, forOption optionID: String) {
-        DispatchQueue.main.async { [weak self] in
-            guard let self = self else { return }
-
-            // Update vote counts and statistics on the screen
-            guard let optionView = self.choices.first(where: { $0.choiceID == optionID }) else { return }
-            guard model.totalVoteCount > 0 else { return }
-            guard let selectedChoice = self.selectedChoice else {
-                optionView.setMode(mode: .showResults)
-                optionView.setProgress(progress: CGFloat(voteCount) / CGFloat(model.totalVoteCount))
-                return
-            }
-
-            if optionView.choiceID == selectedChoice.id {
-                optionView.setMode(mode: .showResults)
-                optionView.setProgressAndColor(progress: CGFloat(voteCount) / CGFloat(model.totalVoteCount),
-                                       color: CustomImageOptionCell.ProgressColors.green.color)
-            } else {
-                optionView.setMode(mode: .showResults)
-                optionView.setProgress(progress: CGFloat(voteCount) / CGFloat(model.totalVoteCount))
-            }
-        }
+extension CustomImagePredictionWidget: CustomImagePredictionOptionsViewDelegate {
+    func optionsViewdidPressSubmit() {
+        guard let selectedChoice else { return }
+        self.widgetView.submitButton.isEnabled = false
+        self.widgetView.isUserInteractionEnabled = false
+        model.submitVote(optionID: selectedChoice.id) {_ in }
     }
 }
-

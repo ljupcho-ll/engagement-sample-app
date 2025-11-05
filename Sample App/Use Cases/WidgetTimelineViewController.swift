@@ -65,6 +65,26 @@ public final class WidgetTimelineViewController: UIViewController {
             self.session.delegate = self
         }
     }
+    
+    func makeSAWidgets(widgetModel: WidgetModel) -> UIViewController? {
+        switch widgetModel {
+        case let .prediction(model):
+            if model.containsImages {
+                return CustomImagePredictionWidget(model: model)
+            } else {
+                return CustomTextPredictionWidgetViewController(model: model)
+            }
+        case let .predictionFollowUp(model):
+            if model.containsImages {
+                return CustomImgPredictionFollowUpWidgetVC(model: model)
+            } else {
+                return CustomTextPredictionFollowUpWidgetViewController(model: model)
+            }
+        default:
+            return DefaultWidgetFactory.makeWidget(from: widgetModel)
+        }
+    }
+
 
     func makeInteractableWidget(widgetModel: WidgetModel) -> UIViewController? {
         switch widgetModel {
@@ -174,12 +194,7 @@ extension WidgetTimelineViewController: UITableViewDataSource {
 
         let widgetModel = widgetModels[indexPath.row]
 
-        var widget: UIViewController?
-        if widgetIsInteractableByID[widgetModel.id] ?? false {
-            widget = makeInteractableWidget(widgetModel: widgetModel)
-        } else {
-            widget = makeResultsWidget(widgetModel: widgetModel)
-        }
+        var widget = makeSAWidgets(widgetModel: widgetModel)
 
         if let widget = widget {
             addChild(widget)
