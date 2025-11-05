@@ -29,23 +29,6 @@ class CustomImagePredictionOptionCell: UICollectionViewCell {
     private var progressViewWidth: NSLayoutConstraint = NSLayoutConstraint()
     var choiceID: String = ""
 
-    enum ProgressColors {
-        case gray
-        case green
-        case red
-
-        var color: UIColor {
-            switch self {
-            case .gray:
-                return UIColor(red: 230/255, green: 230/255, blue: 230/255, alpha: 1.0)
-            case .green:
-                return UIColor(red: 0/255, green: 255/255, blue: 120/255, alpha: 1.0)
-            case .red:
-                return UIColor(red: 255/255, green: 60/255, blue: 60/255, alpha: 1.0)
-            }
-        }
-    }
-
     enum CustomImageQuizCellMode {
         case unselected
         case selected
